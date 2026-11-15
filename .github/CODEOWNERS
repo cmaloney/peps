@@ -815,3 +815,5 @@ peps/pep-8016.rst  @njsmith @dstufft
 # ...
 peps/pep-8100.rst  @njsmith
 # 81** PEPs are collectively owned, so no individual assignees.
+peps/pep-NNNN.rst  @cmaloney
+peps/pep-MMMM.rst  @cmaloney
