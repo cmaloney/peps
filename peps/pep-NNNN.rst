@@ -19,8 +19,44 @@ Post-History: Pending
 Abstract
 ========
 
-* Thread-safe, lower-overhead Python I/O
+The current I/O stack was written in the transition from Python 2 to Python 3
+(PEP-3116) in 2007. The implementation paired well with the system for
+performance and scalability, attributes that have kept it relevant to today.
+Plan to rework all three layers in the context of modern low-latency, high-IOPS,
+and high-bandwidth storage as well as improve free-threading (PEP 703) safety
+and scalability. Aim to improve performance and fix known bug edge cases which
+will make a noticable change per Hyrum's law but will avoid intentional changes
+in the rewrites. New features and PEP 387 changes will be followup and use
+standard procedure.
 
+===
+ cases will change as
+
+
+It has low CPU and memory overhead relative to OS and
+hardware at the time but siunce the stacks have been optimized for low-latency,
+high-IOPS, high-bandwidth storage. While some pieces have been added safety for
+free-threading (PEP 703) not
+thread safety under free-threadeding
+(PEP 703) the changes have been as needed. The current implementation does not
+scale well across threads and some objects, such as `FileIO`, do not.
+
+Plan to systematically rework the I/O stack through all the layers: Raw I/O,
+Buffered I/O, and Text I/O. The focus is keeping compatibility with the current
+behaviors while reducing edge cases, improving scalability, fixing
+free-threading issues, and lowering overheads.
+
+
+
+It is not always thread safe with free-threaed Python
+been effective and relatively low overhead. With free-threaded Python (PEP-703)
+it does not scale well and core primitives, like File I/O, are not thread safe.
+
+Plan to systematically rework the I/O stack to modernize the code, reduce
+overheads, fix free-threading issues and improve scalability across cores. APIs
+will remain compatible but new opt-in APIs may be added to enable higher
+performance such as per-interpreter and per-thread buffering to stdout rather
+than lock serialized I/O per device.
 
 Motivation
 ==========
@@ -77,6 +113,13 @@ Specification
   external work by others (`Make print() use a single write() call`_,
   :cpython-issue:`161934`)
 * :mod:`!_pyio` (`python/steering-council#372`_)
+
+The BufferedIO (And TextIOWrapper) layers serialize I/O in userspace and that
+needs to be kept. FileIO will be kept a low level primitive mirroring the OS
+system calls and reflecting POSIX semantics: ex: `write` and `read` may be
+partial, blocking is supported, etc.
+
+Partial features, such as
 
 
 Rationale

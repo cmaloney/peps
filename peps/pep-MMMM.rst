@@ -20,9 +20,13 @@ Post-History: Pending
 Abstract
 ========
 
-* Rewriting Buffered I/O around the nibbler: a list of buffers (part of
-  PEP NNNN)
-
+Rewrite the Buffered I/O module around a "nibbler" model that mirros the list of
+buffers found in TextIOWrapper. There are a lot of system permutations for I/O
+so make the changes available to the community in `main` to ease compatibiltiy,
+performance, and correctness validation across the ecosystem. Keep the new
+implementation in an `_ionibbler` module which will be removed when the PEP
+reaches a terminal state replacing relevant `_io` sections only if reaching
+Final.
 
 Motivation
 ==========
