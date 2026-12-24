@@ -1,0 +1,214 @@
+PEP: 854
+Title: Thread-Safe, Lower-Overhead I/O
+Author: Cody Maloney <cmaloney@theoreticalchaos.com>
+Discussions-To: Pending
+Status: Draft
+Type: Informational
+Created: 14-Nov-2026
+Post-History: Pending
+
+
+.. TODO: PEP editors haven't assigned numbers; NNNN (thread-safe I/O) and
+   MMMM (nibbler) are placeholders. Once assigned: rename the files, set the
+   PEP headers, turn "PEP NNNN"/"PEP MMMM" into :pep: references, and update
+   .github/CODEOWNERS.
+
+.. TODO: outline only; the prose is to be written by the author.
+
+
+Abstract
+========
+
+The current I/O stack was written in the transition from Python 2 to Python 3
+(PEP-3116) in 2007. The implementation paired well with the system for
+performance and scalability, attributes that have kept it relevant to today.
+Plan to rework all three layers in the context of modern low-latency, high-IOPS,
+and high-bandwidth storage as well as improve free-threading (PEP 703) safety
+and scalability. Aim to improve performance and fix known bug edge cases which
+will make a noticable change per Hyrum's law but will avoid intentional changes
+in the rewrites. New features and PEP 387 changes will be followup and use
+standard procedure.
+
+Motivation
+==========
+
+:pep:`3116` was written at a time when I/O devices tended to be spinny, have
+high latency and low IOPS. It was written before free-threading and explicitly
+relied on the GIL for certain aspects of its safety. It is highly optimized for
+circumstances which vary from the modern OS, hardware, and Python ecosystem.
+
+The three layer model, Raw I/O, Buffered I/O, and Text I/O is heavily utilized
+throughout the ecosystem although there are some notable gaps. In particular,
+non-blocking I/O, unbuffered I/O, and read-write mixed I/Os have known issues.
+There are many knobs, including ``-u`` / ``PYTHONUNBUFFERED`` and using
+:class:`io.TextIOWrapper` directly on a :class:`io.FileIO` to try and close
+these gaps using specialized infrastructure rather than general structural
+fixes.
+
+Want to systemically work on finding solutions to these probolems with the
+knowledge of Python codebase evolution and the evolution in coding style that
+has occured in the last 20 years.
+
+While some of the work is PEP scoped, much should be able to happen as general
+bug fixes and improvements. This document aims to provide document the
+motivation and core designs being worked on.
+
+Specification
+=============
+
+in-process development, bug reporting, thought exploration, and evluation of
+experimental ideas will be coordinated in https://github.com/cmaloney/python-io-peps.
+Once a feature is merged into CPython or proposed in a PEP discussion should
+follow standard Python practices.
+
+Approach
+--------
+
+* **Work in standard CPython development process** in PEPs and github issues
+  once a direction is decided. Thread safety generally falls under PR scale
+  change while rewrites and large feature work need a PEP.
+* **Keep backwards compatibiltiy** where possible. New features should make
+  existing cases faster but otherwise keep behavior.
+* **Feature flag** when there is a need to replace functionality or use
+  significantly different implementation. This means if there are issues
+  during testing and release can toggle back and forth to work through the
+  compatibility, performance, and correctness rather than needing to revert
+  and re-add repeatedly.
+* **Prioritize structural fixes** over small scope bug fixes. There are a lot of
+  relaetd bugs and feature requests. Find solutions which enable solving groups
+  to keep the overall I/O stack complexity down relative to buidling a custom
+  solutions for each bug.
+
+Core work items
+---------------
+
+* **Ensure thread safety** at all layers of the I/O stack. With the adoption of
+  free-threading some layers such as Buffered I/O and Text I/O gained enough
+  thread safety for common operations to not crash. Raw I/O is not currently
+  thread safe and other specific objects, such as BufferedRWPair lack safety
+  as well
+* **Reduce overheads** of the I/O stack. Reading a file in CPython has ~15%
+  overhead relative to other langauges with the common `open().read()`
+  pattern.
+* **Improve scalabiltiy of threaded I/O**. Currently multiple threads writing to
+  `sys.stdout` get globally serialized in user space in Python by locking in
+  the Buffered I/O layer. Provide opt-in support for per-thread I/O
+  primitives. Reduce locking contention so default Buffered I/O performs
+  better when multiple threads write to the same I/O stack.
+* **Fix read-write usage** of Binary and Text I/O streams. There are known bugs
+  which would be nice to resolve comprehensively.
+* **Support unbuffered I/O** for Buffered I/O and Text I/O layers. This means
+  being able to construct a Buffered I/O which has `buffer_size=0` and
+  `TextIOWrapper` which reads and writes immediately rather than waiting.
+* **No-copy support** for passed values. Most data is copied one or two times
+  while passing through the I/O layers. For immutable buffers support no
+  copies. For mutable buffers only copy when needed and preferrably only once.
+
+Rationale
+=========
+
+.. TODO: why one umbrella plan, and why split into separate PEPs.
+
+
+Backwards Compatibility
+=======================
+
+* Changing I/O is high-risk:
+
+  * combinatorics: hardware, OS, file system, kind of file (pipe, disk,
+    console), mode (blocking, ``O_NONBLOCK``)
+  * no CPython I/O benchmark suite
+  * docs don't match the implementation (:pep:`475` vs ``read1()``
+    making several system calls; thread-safety docs predate free
+    threading)
+  * Hyrum's law: every observable behaviour is depended on
+
+* Possible breaking changes (for example ``open(buffering=0)`` returning
+  a buffered object) will be behind feature flags and follow the Python
+  development process (:pep:`387`)
+* Feature flags: Steering Council issue (not yet filed)
+
+
+Security Implications
+=====================
+
+ - Combinatorics
+ - Feature flags 2x maintenance; bugfix both branches.
+ - New implementations will hopefully have less holes as begin with current
+   security tooling available.
+
+TODO: Needs work, make prose.
+
+How to Teach This
+=================
+
+"I/O in Python is Faster" is the high level tagline. Specific features should
+be documented in the relevant issues as well as general CPython documentation
+site. Patterns developers shoudl adopt should be documented in What's New and
+presented in blog posts or talks.
+
+For the most part people shouldn't have to support.
+
+Reference Implementation
+========================
+
+TODO: _pyio Prototype
+TODO: C prototype
+
+Rejected Ideas
+==============
+
+ * Building a new I/O model: There is too much code depending on the current
+   stack. Refactoring and restructuring implementation should get substantial
+   improvements without breaking ecosystem compatibilty.
+
+
+.. TODO
+
+
+Open Issues
+===========
+
+.. TODO
+
+
+Acknowledgements
+================
+
+.. TODO
+
+
+Reference Material
+==================
+
+* `Reworking buffered I/O in CPython`_
+* :pep:`3116`, "New I/O"
+* :pep:`475`, "Retry system calls failing with EINTR"
+* `python/steering-council#372`_, "PEP 399: exception to remove ``io``
+  module Python implementation ``_pyio``"
+
+
+Footnotes
+=========
+
+.. _Reworking buffered I/O in CPython:
+   https://discuss.python.org/t/reworking-buffered-i-o-in-cpython/90019
+
+.. _Make print() use a single write() call:
+   https://discuss.python.org/t/make-print-use-a-single-write-call/109886
+
+.. _python/steering-council#372:
+   https://github.com/python/steering-council/issues/372
+
+
+Change History
+==============
+
+.. TODO: add an entry per Post-History update, newest first.
+
+
+Copyright
+=========
+
+This document is placed in the public domain or under the
+CC0-1.0-Universal license, whichever is more permissive.

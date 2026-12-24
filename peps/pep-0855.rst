@@ -1,4 +1,4 @@
-PEP: MMMM
+PEP: 855
 Title: Nibbler: Buffered I/O on a List of Buffers
 Author: Cody Maloney <cmaloney@theoreticalchaos.com>
 Discussions-To: Pending
