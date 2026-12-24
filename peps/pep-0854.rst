@@ -32,10 +32,12 @@ standard procedure.
 Motivation
 ==========
 
-:pep:`3116` was written at a time when I/O devices tended to be spinny, have
-high latency and low IOPS. It was written before free-threading and explicitly
-relied on the GIL for certain aspects of its safety. It is highly optimized for
-circumstances which vary from the modern OS, hardware, and Python ecosystem.
+:pep:`3116` was written at a time when I/O devices tended to be spinny, high
+latency, and low IOPS. It was written before free-threading and explicitly
+relied on the GIL for certain aspects of its safety. Before kernel
+implementations were as optimized as most time was spent in the device. It is
+highly optimized for circumstances which vary from the modern OS, hardware, and
+Python ecosystem.
 
 The three layer model, Raw I/O, Buffered I/O, and Text I/O is heavily utilized
 throughout the ecosystem although there are some notable gaps. In particular,
